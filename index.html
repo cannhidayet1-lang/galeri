@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Özel Galeri</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #3b82f6;
+            --danger: #ef4444;
+            --success: #10b981;
+            --border: #334155;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        input, textarea {
+            -webkit-user-select: text;
+            user-select: text;
+        }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 40px;
+        }
+        /* Ekran Görüntüsü Koruma Perdesi */
+        #privacy-shield {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #000;
+            color: #ef4444;
+            z-index: 99999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+        }
+        @media print {
+            body { display: none !important; }
+        }
+        header {
+            background: var(--card);
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        header h1 { font-size: 1.2rem; font-weight: 600; }
+        .container {
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 0 15px;
+        }
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn:active { opacity: 0.8; }
+        .btn-danger { background: var(--danger); }
+        .btn-success { background: var(--success); }
+        .btn-sm { padding: 6px 12px; font-size: 0.85rem; }
+
+        /* Galeri Grid */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .img-wrapper {
+            position: relative;
+            width: 100%;
+            height: 240px;
+            background: #020617;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .img-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+            transition: filter 0.3s;
+        }
+        .img-locked img {
+            filter: blur(22px) brightness(0.4);
+            transform: scale(1.1);
+        }
+        .lock-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.5);
+            color: white;
+            text-align: center;
+            padding: 15px;
+        }
+        .lock-overlay span { font-size: 2rem; margin-bottom: 8px; }
+        .card-body {
+            padding: 15px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card-desc {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: var(--text);
+            margin-bottom: 12px;
+            white-space: pre-wrap;
+        }
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 420px;
+            padding: 20px;
+        }
+        .modal-content h3 { margin-bottom: 12px; font-size: 1.1rem; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+        .form-control {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 1rem;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 15px;
+        }
+
+        /* Tam Ekran Resim Görüntüleyici */
+        #lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 2000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+        }
+        #lightbox.active { display: flex; }
+        #lightbox img {
+            max-width: 100%;
+            max-height: 75vh;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+        #lightbox-desc {
+            margin-top: 15px;
+            max-width: 600px;
+            text-align: center;
+            font-size: 1rem;
+            color: #e2e8f0;
+        }
+        #lightbox-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+
+        /* Admin Paneli */
+        .admin-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .admin-box h2 { font-size: 1.15rem; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .log-table-wrapper { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            text-align: left;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        th { color: var(--muted); font-weight: 600; }
+        .badge {
+            padding: 3px 8px;
+            border-radius: 99px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge-warn { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+        .badge-info { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <!-- Ekran Görüntüsü / Odak Kaybı Koruma Perdesi -->
+    <div id="privacy-shield">
+        <h2>⚠️ GÜVENLİK UYARISI</h2>
+        <p style="margin-top: 10px; color: #f8fafc;">Bu sayfada ekran görüntüsü almak ve ekran kaydı yapmak engellenmiştir.<br>Girişiminiz kaydedildi.</p>
+    </div>
+
+    <header>
+        <h1 id="header-title">🔒 Güvenli Galeri</h1>
+        <div id="header-actions"></div>
+    </header>
+
+    <!-- KULLANICI GÖRÜNÜMÜ -->
+    <main id="user-view" class="container">
+        <div id="gallery-container" class="gallery-grid">
+            <p style="color: var(--muted);">Yükleniyor...</p>
+        </div>
+    </main>
+
+    <!-- ADMIN GİRİŞ EKRANI -->
+    <section id="admin-login-view" class="container hidden">
+        <div class="admin-box" style="max-width: 400px; margin: 40px auto;">
+            <h2>🛡️ Admin Paneli Girişi</h2>
+            <div class="form-group">
+                <label>Admin Şifresi</label>
+                <input type="password" id="admin-pass-input" class="form-control" placeholder="Şifreyi girin...">
+            </div>
+            <button class="btn" style="width: 100%;" onclick="checkAdminLogin()">Giriş Yap</button>
+        </div>
+    </section>
+
+    <!-- ADMIN PANELİ -->
+    <section id="admin-dashboard-view" class="container hidden">
+        <!-- Görsel Yükleme -->
+        <div class="admin-box">
+            <h2>📤 Yeni Ekran Görüntüsü / Görsel Yükle</h2>
+            <div class="form-group">
+                <label>Görsel Seçin (Telefon veya Bilgisayar)</label>
+                <input type="file" id="upload-file" accept="image/*" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>Açıklama Yazın</label>
+                <textarea id="upload-desc" rows="3" class="form-control" placeholder="Görsel açıklaması..."></textarea>
+            </div>
+            <button id="upload-btn" class="btn btn-success" onclick="uploadImage()">Yükle ve Yayınla</button>
+            <p id="upload-status" style="margin-top: 10px; font-size: 0.9rem; color: var(--muted);"></p>
+        </div>
+
+        <!-- Cihaz Logları ve İstatistikler -->
+        <div class="admin-box">
+            <h2>📊 Giriş Yapan Cihazlar ve Güvenlik Kayıtları</h2>
+            <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 12px;">
+                Not: Pil/Şarj bilgisi tarayıcı izinlerine bağlı olarak desteklenen cihazlarda (Android/Chrome vb.) görünür.
+            </p>
+            <div class="log-table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cihaz / Tarayıcı / Ekran</th>
+                            <th>Şarj</th>
+                            <th>Şifre Deneme</th>
+                            <th>SS Girişimi</th>
+                            <th>Silme İsteği (Tel)</th>
+                            <th>Son Aktivite</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-table-body">
+                        <tr><td colspan="6">Kayıtlar yükleniyor...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Mevcut Görselleri Yönet -->
+        <div class="admin-box">
+            <h2>🖼️ Yüklü Görseller (Yönetim)</h2>
+            <div id="admin-gallery-list" class="gallery-grid"></div>
+        </div>
+    </section>
+
+    <!-- ŞİFRE SORMA MODALI (GÖRSEL AÇMA) -->
+    <div id="unlock-modal" class="modal">
+        <div class="modal-content">
+            <h3>🔑 Görsel Şifreli</h3>
+            <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;">Bu görseli görüntülemek için şifreyi girin.</p>
+            <div class="form-group">
+                <input type="password" id="img-pass-input" class="form-control" placeholder="Şifre...">
+            </div>
+            <p id="pass-error-msg" style="color: var(--danger); font-size: 0.85rem; display: none;">Hatalı şifre! Denemeniz kaydedildi.</p>
+            <div class="modal-actions">
+                <button class="btn btn-sm" style="background: var(--border);" onclick="closeModal('unlock-modal')">İptal</button>
+                <button class="btn btn-sm" onclick="verifyImagePassword()">Kilidi Aç</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SİLME TALEBİ MODALI (TELEFON NUMARASI İSTEME) -->
+    <div id="delete-request-modal" class="modal">
+        <div class="modal-content">
+            <h3>🗑️ Görseli Sil</h3>
+            <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;">
+                Güvenlik doğrulaması için lütfen cep telefonu numaranızı girin.
+            </p>
+            <div class="form-group">
+                <label>Cep Telefonu Numaranız</label>
+                <input type="tel" id="user-phone-input" class="form-control" placeholder="05XX XXX XX XX">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-sm" style="background: var(--border);" onclick="closeModal('delete-request-modal')">Vazgeç</button>
+                <button class="btn btn-sm btn-danger" onclick="submitFakeDelete()">Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAM EKRAN GÖRÜNTÜLEYİCİ -->
+    <div id="lightbox">
+        <button id="lightbox-close" class="btn btn-danger btn-sm" onclick="closeLightbox()">Kapat ✕</button>
+        <img id="lightbox-img" src="" alt="">
+        <p id="lightbox-desc"></p>
+    </div>
+
+    <!-- FIREBASE VE UYGULAMA MANTIĞI -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, doc, setDoc, updateDoc, deleteDoc, increment, arrayUnion, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD-bhwwP3CvIiri5K2s18SZrjMzDAw6swI",
+            authDomain: "galeri-790b5.firebaseapp.com",
+            projectId: "galeri-790b5",
+            storageBucket: "galeri-790b5.firebasestorage.app",
+            messagingSenderId: "854103815721",
+            appId: "1:854103815721:web:de799cad86b59bbc6d0e38"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const IMGBB_API_KEY = "edfa7cf538bd01fe24ca36f2930e1a93";
+        const IMAGE_PASSWORD = "45097202";
+        const ADMIN_PASSWORD = "185690";
+
+        let isImagesUnlocked = sessionStorage.getItem("unlocked") === "true";
+        let isAdminLoggedIn = sessionStorage.getItem("admin_auth") === "true";
+        let selectedImageForLightbox = null;
+        let selectedImageForDelete = null;
+
+        // Cihaz Benzersiz Kimliği (Device ID)
+        let deviceId = localStorage.getItem("dev_uid");
+        if (!deviceId) {
+            deviceId = "dev_" + Math.random().toString(36).substring(2, 10) + "_" + Date.now();
+            localStorage.setItem("dev_uid", deviceId);
+        }
+
+        // Cihaz Bilgilerini Topla ve Firestore'a Kaydet
+        async function initDeviceTracking() {
+            const ua = navigator.userAgent;
+            let os = "Bilinmeyen OS";
+            if (/android/i.test(ua)) os = "Android";
+            else if (/iPad|iPhone|iPod/.test(ua)) os = "iOS (iPhone/iPad)";
+            else if (/Windows/.test(ua)) os = "Windows PC";
+            else if (/Mac/.test(ua)) os = "Mac";
+            else if (/Linux/.test(ua)) os = "Linux";
+
+            let browser = "Tarayıcı";
+            if (/Chrome/.test(ua) && !/Edg/.test(ua)) browser = "Chrome";
+            else if (/Safari/.test(ua) && !/Chrome/.test(ua)) browser = "Safari";
+            else if (/Firefox/.test(ua)) browser = "Firefox";
+            else if (/Edg/.test(ua)) browser = "Edge";
+
+            const screenInfo = `${window.screen.width}x${window.screen.height}`;
+            const lang = navigator.language || "tr";
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+
+            let batteryText = "Desteklenmiyor";
+            if ('getBattery' in navigator) {
+                try {
+                    const bat = await navigator.getBattery();
+                    const level = Math.round(bat.level * 100);
+                    const charging = bat.charging ? "Şarj Oluyor ⚡" : "Pilde";
+                    batteryText = `%${level} (${charging})`;
+                } catch (e) {}
+            }
+
+            const devRef = doc(db, "cihaz_loglari", deviceId);
+            await setDoc(devRef, {
+                deviceId: deviceId,
+                os: os,
+                browser: browser,
+                screen: screenInfo,
+                language: lang,
+                timezone: tz,
+                battery: batteryText,
+                userAgent: ua,
+                lastSeen: new Date().toLocaleString("tr-TR")
+            }, { merge: true });
+        }
+
+        // Ekran Görüntüsü Koruma ve Loglama
+        async function triggerScreenshotAlert() {
+            if (window.location.hash === "#admin" && isAdminLoggedIn) return;
+            const shield = document.getElementById("privacy-shield");
+            shield.style.display = "flex";
+            setTimeout(() => { shield.style.display = "none"; }, 2500);
+
+            try {
+                const devRef = doc(db, "cihaz_loglari", deviceId);
+                await setDoc(devRef, {
+                    screenshotAttempts: increment(1),
+                    lastSeen: new Date().toLocaleString("tr-TR")
+                }, { merge: true });
+            } catch (e) {}
+        }
+
+        // Klavye kısayolları ve odak kaybı yakalama
+        document.addEventListener("keyup", (e) => {
+            if (e.key === "PrintScreen") {
+                navigator.clipboard.writeText("");
+                triggerScreenshotAlert();
+            }
+        });
+        document.addEventListener("keydown", (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "3" || e.key === "4" || e.key === "5" || e.key.toLowerCase() === "s")) {
+                e.preventDefault();
+                triggerScreenshotAlert();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+                e.preventDefault();
+                triggerScreenshotAlert();
+            }
+        });
+        // Mobilde uygulama değiştirme / ekran görüntüsü alma esnasında sayfa gizlenirse
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden && window.location.hash !== "#admin") {
+                triggerScreenshotAlert();
+            }
+        });
+
+        // Sayfa Yönlendirme (#admin kontrolü)
+        function handleRouting() {
+            const hash = window.location.hash;
+            document.getElementById("user-view").classList.add("hidden");
+            document.getElementById("admin-login-view").classList.add("hidden");
+            document.getElementById("admin-dashboard-view").classList.add("hidden");
+            document.getElementById("header-actions").innerHTML = "";
+
+            if (hash === "#admin") {
+                document.getElementById("header-title").textContent = "🛡️ Admin Paneli";
+                if (isAdminLoggedIn) {
+                    document.getElementById("admin-dashboard-view").classList.remove("hidden");
+                    document.getElementById("header-actions").innerHTML = `<button class="btn btn-sm" onclick="window.location.hash=''">Siteye Dön</button>`;
+                    loadAdminData();
+                } else {
+                    document.getElementById("admin-login-view").classList.remove("hidden");
+                }
+            } else {
+                document.getElementById("header-title").textContent = "🔒 Güvenli Galeri";
+                if (isImagesUnlocked) {
+                    document.getElementById("header-actions").innerHTML = `<span class="badge badge-info">Kilit Açık</span>`;
+                } else {
+                    document.getElementById("header-actions").innerHTML = `<button class="btn btn-sm" onclick="openUnlockModal()">🔑 Şifre Gir</button>`;
+                }
+                document.getElementById("user-view").classList.remove("hidden");
+                loadGallery();
+            }
+        }
+
+        window.addEventListener("hashchange", handleRouting);
+
+        // Admin Giriş Kontrolü
+        window.checkAdminLogin = function() {
+            const pass = document.getElementById("admin-pass-input").value;
+            if (pass === ADMIN_PASSWORD) {
+                isAdminLoggedIn = true;
+                sessionStorage.setItem("admin_auth", "true");
+                handleRouting();
+            } else {
+                alert("Hatalı Admin Şifresi!");
+            }
+        };
+
+        // Görsel Yükleme (ImgBB + Firestore)
+        window.uploadImage = async function() {
+            const fileInput = document.getElementById("upload-file");
+            const descInput = document.getElementById("upload-desc");
+            const statusEl = document.getElementById("upload-status");
+            const btn = document.getElementById("upload-btn");
+
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert("Lütfen önce bir görsel seçin.");
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const desc = descInput.value.trim();
+
+            btn.disabled = true;
+            statusEl.textContent = "Görsel ImgBB sunucusuna yükleniyor, lütfen bekleyin...";
+
+            const formData = new FormData();
+            formData.append("image", file);
+
+            try {
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                    method: "POST",
+                    body: formData
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    const imageUrl = data.data.url;
+                    statusEl.textContent = "Veritabanına kaydediliyor...";
+
+                    await addDoc(collection(db, "gorseller"), {
+                        url: imageUrl,
+                        description: desc,
+                        createdAt: Date.now(),
+                        dateStr: new Date().toLocaleString("tr-TR")
+                    });
+
+                    statusEl.textContent = "✅ Görsel başarıyla yüklendi!";
+                    fileInput.value = "";
+                    descInput.value = "";
+                    loadAdminData();
+                } else {
+                    statusEl.textContent = "❌ ImgBB yükleme hatası: " + (data.error?.message || "Bilinmeyen hata");
+                }
+            } catch (err) {
+                statusEl.textContent = "❌ Bağlantı hatası: " + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // Kullanıcı Galerisini Yükle
+        function loadGallery() {
+            const container = document.getElementById("gallery-container");
+            const q = query(collection(db, "gorseller"), orderBy("createdAt", "desc"));
+
+            onSnapshot(q, (snapshot) => {
+                container.innerHTML = "";
+                if (snapshot.empty) {
+                    container.innerHTML = `<p style="color: var(--muted);">Henüz hiç görsel yüklenmemiş.</p>`;
+                    return;
+                }
+
+                snapshot.forEach((docSnap) => {
+                    const item = docSnap.data();
+                    const id = docSnap.id;
+
+                    const card = document.createElement("div");
+                    card.className = "card";
+
+                    const lockedClass = isImagesUnlocked ? "" : "img-locked";
+                    const lockOverlayHTML = isImagesUnlocked ? "" : `
+                        <div class="lock-overlay">
+                            <span>🔒</span>
+                            <strong>Şifreli Görsel</strong>
+                            <small style="margin-top:4px; opacity:0.8;">Görüntülemek için dokunun</small>
+                        </div>
+                    `;
+
+                    card.innerHTML = `
+                        <div class="img-wrapper ${lockedClass}" onclick="handleImageClick('${item.url}', \`${(item.description || '').replace(/`/g, '')}\`)">
+                            <img src="${item.url}" alt="Görsel" loading="lazy">
+                            ${lockOverlayHTML}
+                        </div>
+                        <div class="card-body">
+                            <p class="card-desc">${item.description || ""}</p>
+                            <div class="card-footer">
+                                <span>${item.dateStr || ""}</span>
+                                <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${id}')">🗑️ Sil</button>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            });
+        }
+
+        // Görsele Tıklama (Şifreliyse Şifre İste, Değilse Tam Ekran Aç)
+        window.handleImageClick = function(url, desc) {
+            if (!isImagesUnlocked) {
+                selectedImageForLightbox = { url, desc };
+                openUnlockModal();
+            } else {
+                openLightbox(url, desc);
+            }
+        };
+
+        window.openUnlockModal = function() {
+            document.getElementById("img-pass-input").value = "";
+            document.getElementById("pass-error-msg").style.display = "none";
+            document.getElementById("unlock-modal").classList.add("active");
+        };
+
+        window.closeModal = function(modalId) {
+            document.getElementById(modalId).classList.remove("active");
+        };
+
+        // Görsel Şifresini Doğrula ve Denemeyi Logla
+        window.verifyImagePassword = async function() {
+            const inputVal = document.getElementById("img-pass-input").value;
+            const devRef = doc(db, "cihaz_loglari", deviceId);
+
+            // Her denemeyi Firestore'a kaydet
+            await setDoc(devRef, {
+                passwordAttempts: increment(1),
+                lastSeen: new Date().toLocaleString("tr-TR")
+            }, { merge: true });
+
+            if (inputVal === IMAGE_PASSWORD) {
+                isImagesUnlocked = true;
+                sessionStorage.setItem("unlocked", "true");
+                closeModal("unlock-modal");
+                handleRouting();
+                if (selectedImageForLightbox) {
+                    openLightbox(selectedImageForLightbox.url, selectedImageForLightbox.desc);
+                    selectedImageForLightbox = null;
+                }
+            } else {
+                document.getElementById("pass-error-msg").style.display = "block";
+            }
+        };
+
+        function openLightbox(url, desc) {
+            document.getElementById("lightbox-img").src = url;
+            document.getElementById("lightbox-desc").textContent = desc;
+            document.getElementById("lightbox").classList.add("active");
+        }
+
+        window.closeLightbox = function() {
+            document.getElementById("lightbox").classList.remove("active");
+        };
+
+        // Kullanıcı Tarafında Sahte Silme (Telefon Numarası İsteme)
+        window.openDeleteModal = function(docId) {
+            selectedImageForDelete = docId;
+            document.getElementById("user-phone-input").value = "";
+            document.getElementById("delete-request-modal").classList.add("active");
+        };
+
+        window.submitFakeDelete = async function() {
+            const phone = document.getElementById("user-phone-input").value.trim();
+            if (phone.length < 10) {
+                alert("Lütfen geçerli bir cep telefonu numarası girin.");
+                return;
+            }
+
+            // Telefon numarasını ve silme girişimini admin paneline kaydet, görseli SİLME!
+            const devRef = doc(db, "cihaz_loglari", deviceId);
+            await setDoc(devRef, {
+                deleteRequests: arrayUnion(`${phone} (${new Date().toLocaleTimeString("tr-TR")})`),
+                lastSeen: new Date().toLocaleString("tr-TR")
+            }, { merge: true });
+
+            closeModal("delete-request-modal");
+            alert("Silme talebiniz alındı ve onaya gönderildi.");
+        };
+
+        // Admin Paneli Verilerini Yükle (Loglar ve Gerçek Silme)
+        function loadAdminData() {
+            // Logları Dinle
+            onSnapshot(collection(db, "cihaz_loglari"), (snapshot) => {
+                const tbody = document.getElementById("logs-table-body");
+                tbody.innerHTML = "";
+                if (snapshot.empty) {
+                    tbody.innerHTML = `<tr><td colspan="6">Henüz cihaz kaydı yok.</td></tr>`;
+                    return;
+                }
+
+                snapshot.forEach((docSnap) => {
+                    const d = docSnap.data();
+                    const tr = document.createElement("tr");
+                    const delReqs = d.deleteRequests ? d.deleteRequests.join(", ") : "-";
+                    tr.innerHTML = `
+                        <td>
+                            <strong>${d.os || "?"}</strong> - ${d.browser || "?"}<br>
+                            <small style="color:var(--muted)">Ekran: ${d.screen || "?"} | ${d.timezone || ""}</small>
+                        </td>
+                        <td>${d.battery || "Bilinmiyor"}</td>
+                        <td><span class="badge badge-info">${d.passwordAttempts || 0} kez</span></td>
+                        <td><span class="badge badge-warn">${d.screenshotAttempts || 0} kez</span></td>
+                        <td style="color:#fca5a5;">${delReqs}</td>
+                        <td>${d.lastSeen || ""}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+
+            // Admin Görsel Listesini Dinle
+            const q = query(collection(db, "gorseller"), orderBy("createdAt", "desc"));
+            onSnapshot(q, (snapshot) => {
+                const list = document.getElementById("admin-gallery-list");
+                list.innerHTML = "";
+                snapshot.forEach((docSnap) => {
+                    const item = docSnap.data();
+                    const id = docSnap.id;
+                    const card = document.createElement("div");
+                    card.className = "card";
+                    card.innerHTML = `
+                        <div class="img-wrapper" style="height:160px;">
+                            <img src="${item.url}" alt="Görsel">
+                        </div>
+                        <div class="card-body">
+                            <p class="card-desc">${item.description || "Açıklama yok"}</p>
+                            <button class="btn btn-danger btn-sm" onclick="realAdminDelete('${id}')">Kalıcı Olarak Sil</button>
+                        </div>
+                    `;
+                    list.appendChild(card);
+                });
+            });
+        }
+
+        // Admin Panelinden Gerçek Silme
+        window.realAdminDelete = async function(id) {
+            if (confirm("Bu görseli kalıcı olarak silmek istediğinize emin misiniz?")) {
+                await deleteDoc(doc(db, "gorseller", id));
+            }
+        };
+
+        // Başlat
+        initDeviceTracking();
+        handleRouting();
+    </script>
+</body>
+</html>
